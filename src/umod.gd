@@ -171,6 +171,7 @@ func spawn(id: String) -> void:
 	var f: Vector3 = -p.global_basis.z
 	var side := f.cross(Vector3.UP)
 	var props: Node3D = main.props
+	var arena: Node3D = main.gun.world
 	var dude := false
 	for d: Array in DUDES:
 		if d[0] == id:
@@ -190,7 +191,6 @@ func spawn(id: String) -> void:
 			"die", "puck":
 				props.extra_prop(id, at + Vector3.UP * (1.0 if id == "die" else 0.47), p.rotation.y)
 			"bumper", "fan", "gate":
-				var arena: Node3D = main.world_old
 				var gadget := Gadget.new(id, arena.to_local(at), p.rotation.y)
 				arena.add_child(gadget)
 				pads.append(gadget)
@@ -208,11 +208,11 @@ func spawn(id: String) -> void:
 					for j in row + 1:
 						props.extra_prop("pin", at + f * (row * 1.6) + side * (j - row * 0.5) * 1.5 + Vector3.UP * 1.05)
 			"bounce", "jump":
-				var w: Node3D = main.world
-				var before := w.get_child_count()
-				w.pad(at.x, at.z, id, 34.0 if id == "jump" else 0.0, Vector3.ZERO, 0.0, at.y)
-				for i in range(before, w.get_child_count()):
-					pads.append(w.get_child(i))
+				var local := arena.to_local(at)
+				var before := arena.get_child_count()
+				arena.pad(local.x, local.z, id, 34.0 if id == "jump" else 0.0, Vector3.ZERO, 0.0, local.y)
+				for i in range(before, arena.get_child_count()):
+					pads.append(arena.get_child(i))
 	spawned += 1
 	if main.ach.count("spawned") >= 50:
 		main.ach.unlock("garry")

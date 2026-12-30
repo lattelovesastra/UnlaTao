@@ -99,6 +99,93 @@ func sandbox_items() -> void:
 	umod.close()
 
 
+func sky_surprise() -> void:
+	var original := env.sky
+	# These seeds roll the two different photos on the pinned Godot export.
+	sky_rng.seed = 101
+	sky_elapsed = 0.0
+	_tick_sky(14.9, 14900)
+	check(not sky_photo.visible, "no early sky change")
+	_tick_sky(0.1, 15000)
+	check(sky_photo.visible and sky_photo.texture == sky_photos[0] and env.background_mode == Environment.BG_CANVAS, "Tilkayo behind the arena")
+	_tick_sky(0.499, 15499)
+	check(sky_photo.visible, "photo before deadline")
+	_tick_sky(0.001, 15500)
+	check(not sky_photo.visible and env.background_mode == Environment.BG_SKY and env.sky == original, "arena sky restored at 500 ms")
+	sky_rng.seed = 28
+	_tick_sky(14.5, 30000)
+	check(sky_photo.visible and sky_photo.texture == sky_photos[1], "latte on next roll")
+
+
+func orbit() -> void:
+	open_title()
+	set_setting("language", "ru")
+	set_setting("ps1", false)
+	await settle()
+	click(title.sandbox_btn)
+	await settle(20, "sandbox_maps")
+	check(UI.active(title.maps) and not title.map_cards.visible and title.sandbox_cards.get_child(0).has_focus(), "separate sandbox picker")
+	key(KEY_ESCAPE)
+	await settle()
+	check(title.sandbox_btn.has_focus() and not UI.active(title.slots), "back to sandbox button without slots")
+	click(title.sandbox_btn)
+	await settle()
+	key(KEY_RIGHT)
+	key(KEY_ENTER)
+	await settle(25, "orbit")
+	check(mode == "umod" and world is Orbit and gun.world == world and not horde.waves and player.is_on_floor(), "Orbit from menu")
+	if not world is Orbit:
+		return
+	check(not world_old.visible and props.bodies.size() == world.prop_spots.size() and coins.coins.size() == world.coin_spots.size(), "isolated sandbox contents")
+	player.respawn(Vector3(18, 0.1, -14), 0)
+	Input.action_press("forward")
+	await settle(26)
+	Input.action_release("forward")
+	check(player.position.x > 530 and player.position.y > 35 and player.velocity.z < -10, "portal preserves forward momentum")
+	Input.action_press("back")
+	await settle(54)
+	Input.action_release("back")
+	check(player.position.distance_to(Vector3(18, 0, -12)) < 6, "paired portal returns without a loop")
+	props.extra_prop("ball", Vector3(-18, 1.3, -13))
+	props.extra[0].linear_velocity = Vector3.FORWARD * 20
+	await settle(18)
+	check(props.extra[0].position.x < -530 and props.extra[0].position.y > 36, "loose ball warps")
+	umod.clear()
+	respawn()
+	Input.action_press("forward")
+	await settle(117)
+	Input.action_release("forward")
+	check(player.position.y > 8 and player.velocity.z < -45, "catapult fires")
+	await settle(63, "orbit_flight")
+	check(player.position.y > 35, "catapult clears the overpass")
+	await settle(112)
+	check(player.is_on_floor() and absf(player.position.z + 180) < 18, "lands at next station")
+	player.respawn(Vector3(56, 0.1, -55), 0)
+	await settle(8)
+	Input.action_press("jump")
+	await settle(2)
+	Input.action_release("jump")
+	await settle(38, "orbit_field")
+	check(player.field_gravity < 0.2 and player.position.y > 5, "high jump in gravity field: %s %s" % [player.field_gravity, player.position])
+	umod._toggle("lowgrav")
+	player.velocity = Vector3.RIGHT * 45
+	await settle(55)
+	check(player.field_gravity == 1.0 and player.grav == 0.35, "leaving field restores sandbox setting: %s %s" % [player.field_gravity, player.position])
+	umod._toggle("lowgrav")
+	respawn()
+	await settle()
+	await sandbox_items()
+	sky_surprise()
+	open_title()
+	check(not sky_photo.visible and env.background_mode == Environment.BG_SKY and env.sky == classic_sky, "interrupt photo on map exit")
+	await settle()
+	click(title.sandbox_btn)
+	await settle()
+	click(title.sandbox_cards.get_child(0))
+	await settle()
+	check(mode == "umod" and gun.world == world_old and player.position.x > 3900 and player.is_on_floor() and env.sky == classic_sky, "Valley after Orbit")
+
+
 func _ready() -> void:
 	var profile := OS.get_environment("XDG_DATA_HOME")
 	if not profile.ends_with("/umg-test-data") or not OS.get_user_data_dir().begins_with(profile + "/"):
@@ -205,5 +292,6 @@ func _ready() -> void:
 	check(gun.world == world_old and player.is_on_floor(), "sandbox after surf")
 	check(props.bodies.size() == sandbox_props and coins.coins.size() == sandbox_coins, "sandbox contents restored")
 	await sandbox_items()
+	await orbit()
 	print("MAPS TEST: ", "FAILED" if failed else "PASS")
 	get_tree().quit(1 if failed else 0)

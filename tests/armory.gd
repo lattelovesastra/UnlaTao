@@ -257,6 +257,13 @@ func shooting() -> void:
 	foes[2].global_position = origin + Vector3(2, -1, -9)
 	await advance(0.05)
 	hp = foes[2].hp
+	player.cam.global_basis = Basis(Vector3.RIGHT, deg_to_rad(-30))
+	gun.fire(false)
+	var stray := gun.shots.back() as Gun.Volley
+	await advance(0.3)
+	check(not stray.target and stray.dir.is_equal_approx(-player.cam.global_basis.z) and foes[2].hp == hp, "downward shot cannot acquire outside 25 degrees")
+	gun.clear_shots()
+	player.cam.global_basis = Basis.IDENTITY
 	gun.fire(false)
 	await advance(0.35)
 	check(foes[2].hp < hp, "seeking missile curves into an off-axis enemy")
@@ -277,6 +284,19 @@ func shooting() -> void:
 	var record := runs.capture()
 	record.enemies[0].erase("chill")
 	var cd: float = gun.alt_cd
+	player.cam.global_basis = Basis.IDENTITY
+	gun.fire(false)
+	await advance(0.05)
+	var turning := gun.shots.back() as Gun.Volley
+	var spent := Vector3.FORWARD.angle_to(turning.dir)
+	var midflight := runs.capture()
+	start("evil", "classic")
+	runs.restore(midflight)
+	turning = gun.shots.back()
+	check(spent > 0.0 and is_equal_approx(spent + turning.steering_left, deg_to_rad(25)), "save preserves remaining steering")
+	horde.alive[2].global_position = origin + Vector3(28, -1, -18)
+	await advance(0.4)
+	check(absf(rad_to_deg(Vector3.FORWARD.angle_to(turning.dir)) - 25.0) < 0.01, "tracking a moving target stops at 25 degrees")
 	start("evil", "classic")
 	check(gun.shots.is_empty(), "scene change clears projectiles")
 	runs.restore(record)

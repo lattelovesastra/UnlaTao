@@ -158,7 +158,7 @@ func _ready() -> void:
 	check(hud.banner.text == "Волна 7" and hud.tool_label.text == "Бластер [1]", "combat captions")
 	gun.alt_cd = 0.5
 	await settle("cooldown_ru", 3)
-	check(hud.alt_meter.visible and hud.alt_label.text.begins_with("ПКМ  к/д"), "Russian cooldown")
+	check(hud.alt_meter.visible and hud.alt_label.text.begins_with("кд  "), "Russian cooldown")
 	perks.tokens = 2
 	perks.show_shop()
 	perks.buy("damage", 0)
@@ -170,11 +170,14 @@ func _ready() -> void:
 	click(menu.languages.en)
 	await settle()
 	check(hud.banner.text == "wave 7" and hud.tool_label.text == "blaster [1]", "paused combat captions")
-	check(hud.alt_label.text.begins_with("RMB  CD"), "paused cooldown translation")
+	check(hud.alt_label.text.begins_with("CD  "), "paused cooldown translation")
 	click(menu.settings_back)
 	await settle("pause_en")
 	check(menu.subtitle.text.begins_with("evil dudes"), "pause subtitle")
+	await get_tree().process_frame
 	menu.close()
+	await settle("", 36)
+	check(not hud.alt_meter.visible, "cooldown finishes after unpausing")
 	check(coins.bank == 107 and best_score == 12345, "records retained")
 	print("LANGUAGE TEST: ", "FAILED" if failed else "PASS")
 	get_tree().quit(1 if failed else 0)

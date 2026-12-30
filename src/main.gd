@@ -4,6 +4,7 @@ const Player := preload("res://player.gd")
 const World := preload("res://world.gd")
 const Surf := preload("res://surf.gd")
 const Pinball := preload("res://pinball.gd")
+const Orbit := preload("res://orbit.gd")
 const Hud := preload("res://hud.gd")
 const Menu := preload("res://menu.gd")
 const Sfx := preload("res://sfx.gd")
@@ -54,6 +55,11 @@ var scene: Node
 var screen: TextureRect
 var env: Environment
 var classic_sky: Sky
+var sky_photo := TextureRect.new()
+var sky_photos: Array[ImageTexture] = []
+var sky_rng := RandomNumberGenerator.new()
+var sky_elapsed := 0.0
+var sky_until := 0
 var sun: DirectionalLight3D
 var world: World
 var player: Player
@@ -433,11 +439,45 @@ func _environment() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	scene.add_child(we)
+	# Draw behind the world, keeping the arena's own sky for ambient lighting.
+	var background := CanvasLayer.new()
+	background.layer = -100
+	env.background_canvas_max_layer = background.layer
+	view.add_child(background)
+	sky_photos = [UI.png("tilkayo"), UI.png("latte")]
+	sky_photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sky_photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	sky_photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky_photo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sky_photo.anchor_top = -0.45 # Keep the face and latte art above the horizon.
+	sky_photo.hide()
+	background.add_child(sky_photo)
 	sun = DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-52.0), deg_to_rad(32.0), 0.0)
 	sun.light_energy = 1.15
 	sun.directional_shadow_max_distance = 180.0
 	scene.add_child(sun)
+
+
+func _background() -> void:
+	sky_photo.visible = sky_until != 0 and not sil_on
+	if sil_on:
+		env.background_mode = Environment.BG_COLOR
+	else:
+		env.background_mode = Environment.BG_CANVAS if sky_photo.visible else Environment.BG_SKY
+
+
+func _tick_sky(dt: float, now: int) -> void:
+	sky_elapsed += dt
+	if sky_elapsed >= 15.0:
+		sky_elapsed -= 15.0
+		if sky_rng.randf() < 0.05:
+			sky_photo.texture = sky_photos[sky_rng.randi_range(0, 1)]
+			sky_until = now + 500
+			_background()
+	if sky_until != 0 and now >= sky_until:
+		sky_until = 0
+		_background()
 
 
 func _resize() -> void:
@@ -471,6 +511,7 @@ func open_title() -> void:
 	world.visible = true
 	if world_old != null:
 		world_old.visible = false
+		world_old.set_physics_process(false)
 	slow_forced = false
 	tutorial.stop()
 	umod.opened = false
@@ -503,6 +544,9 @@ func open_title() -> void:
 
 func _set_arena(arena := "classic") -> void:
 	arena_id = arena
+	sky_elapsed = 0.0
+	sky_until = 0
+	_background()
 	var layout: GDScript = World
 	match arena:
 		"day", "night":
@@ -511,11 +555,14 @@ func _set_arena(arena := "classic") -> void:
 		"pinball":
 			layout = Pinball
 			env.sky = Pinball.sky()
+		"orbit":
+			layout = Orbit
+			env.sky = Orbit.sky()
 		_:
 			env.sky = classic_sky
 	if world and world.get_script() == layout:
 		return
-	# All wave arenas occupy the origin. Hiding one would leave its colliders live.
+	# Arenas at the origin must be replaced, or their colliders would stay live.
 	if world:
 		gun.drop_held()
 		world.free()
@@ -574,12 +621,16 @@ func start(m: String, arena := "") -> void:
 	if mode == "title":
 		menu.fade_scene()
 	mode = m
-	_set_arena(arena if m in ["evil", "lan"] and arena in Runs.MAPS else "classic")
 	if m == "umod":
+		_set_arena("orbit" if arena == "orbit" else "valley")
+	else:
+		_set_arena(arena if m in ["evil", "lan"] and arena in Runs.MAPS else "classic")
+	if arena_id == "valley":
 		_ensure_old_world()
-	world.visible = m != "umod"
+	world.visible = arena_id != "valley"
 	if world_old != null:
-		world_old.visible = m == "umod"
+		world_old.visible = arena_id == "valley"
+		world_old.set_physics_process(world_old.visible)
 	title.hide()
 	if not vr_on:
 		screen.show()
@@ -751,7 +802,7 @@ func _process(delta: float) -> void:
 func spawn_point() -> Vector3:
 	if mode == "lan":
 		return lan.spawn(not lan.hosting)
-	return OLD_MAP + SPAWN if mode == "umod" else SPAWN
+	return OLD_MAP + SPAWN if arena_id == "valley" else SPAWN
 
 
 func _rescue_tick() -> void:
@@ -850,7 +901,7 @@ func _post(now: int) -> void:
 	if sil != sil_on:
 		sil_on = sil
 		RenderingServer.global_shader_parameter_set("ps1_sil", 1.0 if sil else 0.0)
-		env.background_mode = Environment.BG_COLOR if sil else Environment.BG_SKY
+		_background()
 		env.background_color = Color.BLACK
 		env.fog_enabled = not sil
 		env.glow_enabled = not sil and not (vr_on and OS.has_feature("mobile"))
@@ -866,6 +917,8 @@ func _post(now: int) -> void:
 			screen_flash(Color(0.85, 1.0, 1.0), 0.55)
 			aberr = 1.6
 			impact(40)
+	if mode != "title":
+		_tick_sky(dt, now)
 	flash_c.a = maxf(flash_c.a - dt * 3.5, 0.0)
 	aberr = maxf(aberr - dt * 2.5, 0.0)
 	if screen != null:
@@ -903,7 +956,7 @@ func _on_died() -> void:
 func respawn() -> void:
 	life_parries = 0
 	gun.drop_held()
-	gun.world = world_old if mode == "umod" else world
+	gun.world = world_old if arena_id == "valley" else world
 	player.respawn(spawn_point(), lan.yaw(not lan.hosting) if mode == "lan" else 0.0)
 	if vr:
 		vr.reset_followers()

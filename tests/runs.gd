@@ -29,7 +29,7 @@ func _ready() -> void:
 	set_setting("theme", "dark")
 	set_setting("ping", true)
 	await get_tree().process_frame
-	check(ProjectSettings.get_setting("application/config/version") == "1.0a(alpha)", "project version")
+	check(ProjectSettings.get_setting("application/config/version") == "1.0", "project version")
 	await attacks()
 	await waves()
 	upgrades()

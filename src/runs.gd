@@ -167,6 +167,8 @@ func capture() -> Dictionary:
 		if s.id == "rail" and not s.heavy:
 			continue
 		var data := _take(s, Volley.STATE)
+		if s.id == "unnamed" and not s.heavy:
+			data.steering_left = s.steering_left
 		data.owner = int(s.shooter == h.mate)
 		data.lock_on = living.find(s.target) if is_instance_valid(s.target) else -1
 		data.pierced = []
@@ -264,6 +266,7 @@ func restore(run: Dictionary) -> void:
 			continue
 		var shot := Volley.new(main.gun, owner, data.id, data.heavy, data.tint)
 		_put(shot, Volley.STATE, data)
+		shot.steering_left = data.get("steering_left", 0.0)
 		if data.lock_on >= 0:
 			shot.target = h.alive[data.lock_on]
 		for index in data.pierced:

@@ -37,7 +37,7 @@ const LIST := {
 		"heavy": ["Sweep a 3× wider beam for 4 seconds", "Large radius"]},
 	"unnamed": {"name": "unnamed", "price": 2000, "rate": 0.2, "alt": 10.5, "kick": 6.0, "color": Color("ff703b"),
 		"desc": "The white orb packs the punch of three red barrels.",
-		"light": ["Homing rounds turn toward visible foes", "Small radius"],
+		"light": ["Rounds steer up to 25° toward visible foes", "Small radius"],
 		"heavy": ["A slow white orb explodes on contact", "Large radius"]},
 }
 

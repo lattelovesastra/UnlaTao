@@ -8,6 +8,8 @@ const Wardrobe := preload("res://wardrobe.gd")
 const Armory := preload("res://armory.gd")
 
 var main: Node
+var wave_mat := ShaderMaterial.new()
+var menu_time := 0.0
 var root: Control
 var col := VBoxContainer.new()
 var first: Button
@@ -19,6 +21,9 @@ var map_mode: Label
 var maps := ColorRect.new()
 var maps_center := CenterContainer.new()
 var map_cards := HBoxContainer.new()
+var sandbox_btn: Button
+var sandbox_cards := HBoxContainer.new()
+var sandbox_hint: Label
 var wardrobe: Wardrobe
 var armory := Armory.new()
 var armory_btn: Button
@@ -41,9 +46,10 @@ var ach_back: Button
 func _ready() -> void:
 	layer = 8
 	var waves := ColorRect.new()
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://waves.gdshader")
-	waves.material = mat
+	wave_mat.shader = preload("res://waves.gdshader")
+	wave_mat.set_shader_parameter("tilkayo", UI.png("tilkayo_sticker"))
+	wave_mat.set_shader_parameter("latte", UI.png("latte_sticker"))
+	waves.material = wave_mat
 	waves.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	waves.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(waves)
@@ -96,7 +102,7 @@ func _ready() -> void:
 	_button(play, "LAN co-op", func() -> void: main.lan.open(), UI.YELLOW)
 	var modes := _pair()
 	_button(modes, "tutorial", func() -> void: main.start("tutorial"), UI.SKY)
-	_button(modes, "umod", func() -> void: main.start("umod"), UI.GREEN)
+	sandbox_btn = _button(modes, "umod", show_maps.bind(true), UI.GREEN)
 	armory.main = main
 	armory_btn = _button(col, "", func() -> void:
 		close()
@@ -146,6 +152,13 @@ func _ready() -> void:
 	add_child(wardrobe)
 
 
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	menu_time += delta
+	wave_mat.set_shader_parameter("menu_time", menu_time)
+
+
 func _show_wardrobe() -> void:
 	close()
 	wardrobe.open()
@@ -155,7 +168,11 @@ func back() -> bool:
 	if UI.active(main.lan.panel):
 		main.lan.back()
 	elif UI.active(maps):
-		show_runs(run_mode)
+		if run_mode == "umod":
+			open()
+			sandbox_btn.grab_focus()
+		else:
+			show_runs(run_mode)
 	elif UI.active(slots):
 		if confirming:
 			show_runs(run_mode)
@@ -304,31 +321,46 @@ func _build_maps() -> void:
 	_map_card("day", "Surf · Day", UI.YELLOW)
 	_map_card("night", "Surf · Night", UI.PURPLE)
 	_map_card("pinball", "Pinball", UI.PINK)
+	sandbox_cards.add_theme_constant_override("separation", 20)
+	sandbox_cards.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(sandbox_cards)
+	_map_card("valley", "Valley", UI.GREEN, true)
+	_map_card("orbit", "Orbit", UI.SKY, true)
+	sandbox_hint = UI.pen("Orbit: blue portals · orange catapults · purple low-gravity fields", 19, 0.9)
+	sandbox_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sandbox_hint)
 	_button(v, "back", back, UI.SKY).custom_minimum_size.x = 180
 
 
-func _map_card(id: String, label: String, accent: Color) -> void:
-	var b := UI.button(Button.new(), accent, 23, 254)
+func _map_card(id: String, label: String, accent: Color, sandbox := false) -> void:
+	var b := UI.button(Button.new(), accent, 23, 352 if sandbox else 254)
 	b.text = label
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	b.add_theme_constant_override("icon_max_width", 222)
+	b.add_theme_constant_override("icon_max_width", 320 if sandbox else 222)
 	b.add_theme_constant_override("v_separation", 8)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		b.add_theme_color_override("icon_%s_color" % state, Color.WHITE)
-	var image := Image.new()
-	image.load_png_from_buffer(FileAccess.get_file_as_bytes("res://icons/%s.png" % id))
-	b.icon = ImageTexture.create_from_image(image)
-	b.pressed.connect(main.play.bind(id, {}))
-	map_cards.add_child(b)
+	b.icon = UI.png(id)
+	if sandbox:
+		b.pressed.connect(main.start.bind("umod", id))
+		sandbox_cards.add_child(b)
+	else:
+		b.pressed.connect(main.play.bind(id, {}))
+		map_cards.add_child(b)
 
 
-func show_maps() -> void:
-	map_mode.text = "LAN co-op" if run_mode == "lan" else "evil dudes"
+func show_maps(sandbox := false) -> void:
+	if sandbox:
+		run_mode = "umod"
+	map_mode.text = "sandbox" if sandbox else ("LAN co-op" if run_mode == "lan" else "evil dudes")
+	map_cards.visible = not sandbox
+	sandbox_cards.visible = sandbox
+	sandbox_hint.visible = sandbox
 	UI.panel(slots, false, slots)
 	UI.panel(root, false, col)
 	UI.panel(maps, true, maps_center)
-	map_cards.get_child(0).grab_focus()
+	(sandbox_cards if sandbox else map_cards).get_child(0).grab_focus()
 
 
 func _build_ach() -> void:
@@ -536,7 +568,7 @@ func _build_links() -> void:
 	var gh := UI.button(Button.new(), UI.GREEN, 17)
 	gh.text = "github"
 	_link_icon(gh, "github")
-	gh.pressed.connect(func() -> void: OS.shell_open("https://github.com/narezy/UMG"))
+	gh.pressed.connect(func() -> void: OS.shell_open("https://github.com/lattelovesastra/UnlaTao"))
 	row.add_child(gh)
 
 
@@ -584,6 +616,7 @@ func _notification(what: int) -> void:
 
 
 func open() -> void:
+	menu_time = 0.0
 	UI.panel(slots, false, slots)
 	UI.panel(maps, false, maps_center)
 	UI.panel(root, true, col)

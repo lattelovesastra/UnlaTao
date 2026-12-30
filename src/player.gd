@@ -108,6 +108,7 @@ var vr := false
 var gorilla_grip := false
 var gorilla_mode := false
 var grav := 1.0
+var field_gravity := 1.0
 var avatar: Avatar
 var hp := HP_MAX
 var dead := false
@@ -217,6 +218,7 @@ func respawn(pos: Vector3, yaw: float) -> void:
 	rotation = Vector3(0.0, yaw, 0.0)
 	head.rotation.x = 0.0
 	face_yaw = 0.0
+	field_gravity = 1.0
 	velocity = Vector3.ZERO
 	sliding = false
 	wallrunning = false
@@ -529,7 +531,7 @@ func _physics_process(delta: float) -> void:
 		pass
 	elif hook_on or (not wallrunning and not on_floor):
 		var g_rate := 16.0 if (vr and gorilla_mode) else GRAVITY
-		velocity.y -= g_rate * grav * delta
+		velocity.y -= g_rate * grav * field_gravity * delta
 	if hook_on and dash_t <= 0.0:
 		hv = _hook_pull(hv, delta)
 

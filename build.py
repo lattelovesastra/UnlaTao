@@ -55,7 +55,7 @@ def rebrand(files):
     files["project.binary"] = (
         struct.pack("<4sI", magic, count + 3)
         + name + field(string(b"UnlaTao"))
-        + field(b"application/config/version") + field(string(b"1.0a(alpha)"))
+        + field(b"application/config/version") + field(string(b"1.0"))
         + field(b"application/config/use_custom_user_dir") + field(struct.pack("<II", 1, 1))
         + field(b"application/config/custom_user_dir_name") + field(string(b"godot/app_userdata/untitled momentum game"))
         + project[8 + len(old):]

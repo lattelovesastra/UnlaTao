@@ -581,7 +581,7 @@ func _readouts() -> void:
 		if alt_meter.visible:
 			alt_fill.anchor_right = clampf(1.0 - gun.alt_cd / gun.delay(gun.weapon_id, true, player), 0.0, 1.0)
 			alt_fill.color = spec.color
-			alt_label.text = (tr("RMB") + "  " if keys else "") + tr("CD") + "  %.1f" % (ceilf(gun.alt_cd * 10.0) / 10.0)
+			alt_label.text = tr("CD") + "  %.1f" % (ceilf(gun.alt_cd * 10.0) / 10.0)
 			var beam: RefCounted = gun.beam_for(player) if gun.weapon_id == "rail" else null
 			if beam and beam.heavy:
 				charge = "  ·  ×3  %.1f" % (beam.BEAM_TIME - beam.age)

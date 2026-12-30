@@ -4,6 +4,7 @@ const FX := preload("res://shot_fx.gd")
 const SOLID := 1 | 16
 const TARGETS := SOLID | 2
 const BEAM_TIME := 4.0
+const TURN_RATE := deg_to_rad(100.0)
 const STATE := ["id", "heavy", "tint", "pos", "dir", "age", "ticks", "returning", "special", "left_shooter"]
 
 var gun: Node3D
@@ -25,6 +26,7 @@ var returning := false
 var left_shooter := false
 var special := ""
 var target: CharacterBody3D
+var steering_left := deg_to_rad(25.0)
 var pierced: Array[RID] = []
 var victims := []
 
@@ -267,6 +269,7 @@ func _beam(muzzle: Vector3, pulse: bool) -> void:
 
 func _lock() -> void:
 	var score := INF
+	var min_dot := cos(steering_left)
 	target = null
 	for enemy in horde.alive:
 		if not is_instance_valid(enemy) or enemy.dead:
@@ -274,7 +277,7 @@ func _lock() -> void:
 		var point := _center(enemy)
 		var offset := point - pos
 		var alignment := dir.dot(offset.normalized())
-		if alignment < 0.83 or offset.length_squared() > 80.0 * 80.0:
+		if alignment < min_dot or offset.length_squared() > 80.0 * 80.0:
 			continue
 		var cost := offset.length() + (1.0 - alignment) * 85.0
 		if cost < score and _clear(pos, point):
@@ -283,17 +286,22 @@ func _lock() -> void:
 
 
 func _seek(delta: float) -> void:
+	# A round shares one turn budget across the entire flight, including retargets.
+	if steering_left <= 0.0:
+		return
 	if age >= ticks * 0.1:
 		if not is_instance_valid(target) or target.dead or not _clear(pos, _center(target)):
 			_lock()
 		ticks += 1
 	if is_instance_valid(target) and not target.dead:
-		var goal := _center(target)
-		var aim := pos.direction_to(goal)
-		if aim.dot(dir) > 0:
-			dir = dir.slerp(aim, minf(1.0, delta * maxf(13.0, 85.0 / maxf(0.1, pos.distance_to(goal))))).normalized()
-		else:
+		var aim := pos.direction_to(_center(target))
+		var angle := dir.angle_to(aim)
+		if angle >= PI * 0.5:
 			target = null
+		elif angle > 0.00001:
+			var turn := minf(steering_left, minf(angle, TURN_RATE * delta))
+			dir = dir.slerp(aim, turn / angle).normalized()
+			steering_left -= turn
 
 
 func _sweep(to: Vector3) -> Dictionary:

@@ -57,6 +57,12 @@ static func set_dark(enabled: bool) -> void:
 	_shade.set_color(1, Color(tint, 0.22 if dark else 0.0))
 
 
+static func png(id: String) -> ImageTexture:
+	var image := Image.new()
+	image.load_png_from_buffer(FileAccess.get_file_as_bytes("res://icons/%s.png" % id))
+	return ImageTexture.create_from_image(image)
+
+
 static func backdrop(parent: Control) -> TextureRect:
 	parent.theme = palette
 	var shade := TextureRect.new()
